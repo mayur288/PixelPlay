@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: pixelplay-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pixelplay
+      POSTGRES_USER: pixelplay
+      POSTGRES_PASSWORD: pixelplay
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pixelplay -d pixelplay"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  image-worker:
+    build:
+      context: ./services/worker
+      dockerfile: Dockerfile
+    container_name: pixelplay-image-worker
+    restart: unless-stopped
+    environment:
+      STORAGE_ROOT: /data/images
+      LARAVEL_API_URL: http://laravel-rust-api:8000
+      MAX_IMAGE_PIXELS: "89478485"
+    volumes:
+      - ./storage/app/images:/data/images
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  laravel-rust-api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.rust
+    container_name: pixelplay-api
+    restart: unless-stopped
+    command: ["./pixelplay"]
+    env_file:
+      - .env
+    environment:
+      APP_URL: http://localhost:8000
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8000"
+      DB_CONNECTION: postgres
+      DATABASE_URL: postgres://pixelplay:pixelplay@postgres:5432/pixelplay
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: images
+      IMAGE_STORAGE_ROOT: /data/images
+      IMAGE_WORKER_URL: http://image-worker:8090
+      LOG_CHANNEL: stderr
+      LOG_FORMAT: json
+      LOG_LEVEL: info
+    volumes:
+      - ./storage/app/images:/data/images
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      image-worker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  laravel-rust-queue-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.rust
+    container_name: pixelplay-queue
+    restart: unless-stopped
+    command: ["./pixelplay", "queue:work", "--concurrency=4"]
+    env_file:
+      - .env
+    environment:
+      APP_URL: http://localhost:8000
+      SERVER_HOST: 0.0.0.0
+      DB_CONNECTION: postgres
+      DATABASE_URL: postgres://pixelplay:pixelplay@postgres:5432/pixelplay
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: images
+      IMAGE_STORAGE_ROOT: /data/images
+      IMAGE_WORKER_URL: http://image-worker:8090
+      LOG_CHANNEL: stderr
+      LOG_FORMAT: json
+      LOG_LEVEL: info
+    volumes:
+      - ./storage/app/images:/data/images
+    depends_on:
+      postgres:
+        condition: service_healthy
+      image-worker:
+        condition: service_healthy
+      laravel-rust-api:
+        condition: service_started
+
+volumes:
+  postgres_data:

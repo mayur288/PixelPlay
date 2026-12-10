@@ -1,0 +1,142 @@
+{
+  "info": {
+    "name": "PixelPlay",
+    "description": "PixelPlay Laravel API — image upload, processing jobs, downloads.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "image_id",
+      "value": ""
+    },
+    {
+      "key": "job_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{base_url}}/api/health"
+      }
+    },
+    {
+      "name": "Upload image",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const j = pm.response.json();",
+              "  if (j.id) pm.collectionVariables.set('image_id', j.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": []
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/images"
+      }
+    },
+    {
+      "name": "Get image",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{base_url}}/api/images/{{image_id}}"
+      }
+    },
+    {
+      "name": "Download image",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/images/{{image_id}}/download"
+      }
+    },
+    {
+      "name": "Process image (compress)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const j = pm.response.json();",
+              "  if (j.id) pm.collectionVariables.set('job_id', j.id);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"operation\": \"compress\",\n  \"parameters\": { \"quality\": 85 }\n}"
+        },
+        "url": "{{base_url}}/api/images/{{image_id}}/process"
+      }
+    },
+    {
+      "name": "List jobs",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": {
+          "raw": "{{base_url}}/api/jobs?limit=50",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jobs"],
+          "query": [{ "key": "limit", "value": "50" }]
+        }
+      }
+    },
+    {
+      "name": "Get job",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{base_url}}/api/jobs/{{job_id}}"
+      }
+    },
+    {
+      "name": "Download job output",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/jobs/{{job_id}}/download"
+      }
+    },
+    {
+      "name": "Worker health",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8090/health"
+      }
+    }
+  ]
+}
