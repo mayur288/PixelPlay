@@ -76,5 +76,3 @@ Commit `.env.example` only — never commit your real `.env`.
 
 You may study, run, and modify PixelPlay for learning.  
 **Commercial use is not allowed.** The software is provided **as is**, with **no warranty** and **no author responsibility** for how you use it.
-
-2026-12-10T19:42:56+05:30
